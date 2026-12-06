@@ -1,0 +1,73 @@
+name: Monorepo
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency: monorepo
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: for f in src/*.mjs; do node --check "$f" || exit 1; done
+  typecheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: node bin/civibe.mjs check examples/*.ci
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: node --test test/compiler.test.mjs
+  build:
+    needs: [lint, typecheck, unit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: mkdir -p dist && npm pack --ignore-scripts --pack-destination dist --silent
+      - uses: actions/upload-artifact@v7
+        with:
+          name: DistBundle
+          path: dist/**
+          if-no-files-found: error
+  e2e:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: DistBundle, path: dist }
+      - run: |
+          node -e 'require("http").createServer((_, r) => r.end("ok")).listen(8080)' &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --retry 3 --retry-connrefused -fsS http://localhost:8080
+          tar tzf dist/civibe-0.1.0.tgz
+  release:
+    needs: e2e
+    environment: maintainer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v8
+        with: { name: DistBundle, path: dist }
+      - run: npm publish --dry-run --offline --ignore-scripts ./dist/civibe-0.1.0.tgz
