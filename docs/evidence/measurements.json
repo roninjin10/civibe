@@ -12,6 +12,6 @@
     "loc": 17,
     "tokens": 135
   },
-  "medianMs": 0.249,
-  "p95Ms": 0.416
+  "medianMs": 0.344,
+  "p95Ms": 0.671
 }

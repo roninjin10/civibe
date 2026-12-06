@@ -151,7 +151,8 @@ export function analyze({ source, fileName }) {
         } else if (k === "type") {
           if (peek() === "schema") {
             take();
-            d.type = group("{", "}").body;
+            d.schema = group("{", "}");
+            d.type = d.schema.body;
           } else {
             d.alias = take().raw;
             if (!ident.test(d.alias)) throw Error("Expected type name");
@@ -228,6 +229,33 @@ export function analyze({ source, fileName }) {
       issue(1002, d.start, "Artifact needs a type and relative path");
   const producers = new Map();
   for (const j of jobs) {
+    if (j.run) {
+      const calls =
+        /\bctx\s*\.\s*request\s*\(\s*["'](\w+)["']\s*,\s*["'](\w+)["']\s*,\s*["']([^"']+)["']\s*,/g;
+      for (const m of j.run.body.matchAll(calls)) {
+        const [, key, method, url] = m,
+          binding = names.get(key),
+          at = { start: j.run.start.end + m.index };
+        if (!known(key, "secret") || !j.secrets.includes(key))
+          issue(1005, at, "Job lacks secret " + key);
+        else {
+          let target;
+          try {
+            target = new URL(url);
+          } catch {}
+          if (
+            !target ||
+            target.protocol !== "https:" ||
+            target.username ||
+            target.password ||
+            target.port ||
+            !binding.hosts?.includes(target.hostname) ||
+            !binding.methods?.includes(method)
+          )
+            issue(1009, at, "Secret request outside binding for " + key);
+        }
+      }
+    }
     for (const [k, kind] of [
       ["needs", "job"],
       ["secrets", "secret"],
@@ -257,7 +285,7 @@ export function analyze({ source, fileName }) {
       issue(1008, j.at.retries, "Retries must be 0..10");
     if (!["read", "write", "irreversible"].includes(j.tier) || !j.run)
       issue(1010, j.start, "Expected valid tier and run(ctx)");
-    if (j.tier === "irreversible" && !j.approval?.trim())
+    if ((j.tier === "irreversible" || j.at.approval) && !j.approval?.trim())
       issue(1004, j.start, "Irreversible job requires approval");
     if (
       j.cache &&
@@ -396,6 +424,10 @@ export function analyze({ source, fileName }) {
           " ",
       );
       copy(d.run.end.end);
+      replace(d.end.end, "");
+    } else if (d.schema) {
+      replace(d.schema.start.start, "export schema " + d.name + " ");
+      copy(d.schema.end.end);
       replace(d.end.end, "");
     } else if (d.kind === "artifact")
       replace(

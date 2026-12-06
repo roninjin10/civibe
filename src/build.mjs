@@ -76,8 +76,27 @@ export function compile(mods, emit = false) {
     if (r.error) throw r.error;
     if (r.status)
       throw Error(
-        (r.stdout + r.stderr).replaceAll(".ci.vibe(", ".ci(").trim() ||
-          "vibe failed",
+        (r.stdout + r.stderr)
+          .split("\n")
+          .filter((line) => !line.includes("warning EK4833"))
+          .join("\n")
+          .replace(
+            /([^\n]+?\.ci)\.vibe\((\d+),(\d+)\)/g,
+            (_, path, line, col) => {
+              const m = mods.find((m) => resolve(m.fileName) === resolve(path));
+              const segment = m?.segments.find(
+                ({ lowered: p }) =>
+                  p.line === +line &&
+                  p.column <= +col &&
+                  +col < p.column + p.length,
+              );
+              const column = segment
+                ? +col + segment.source.column - segment.lowered.column
+                : col;
+              return path + "(" + line + "," + column + ")";
+            },
+          )
+          .trim() || "vibe failed",
       );
     const js = (f) => join(out, relative(".", f).replace(/\.vibe$/, ".js"));
     return { driver: js(driver), module: js(files[0]), dispose };
