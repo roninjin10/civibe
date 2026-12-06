@@ -1,0 +1,30 @@
+import { Experimental } from "vibelang-runtime"
+
+const batch = [{ id: "docs", priority: 5 }, { id: "hotfix", priority: 1 }].slice(0, 4)
+job Verify {
+  timeout "1 minute"; retries 1
+  run(ctx) {
+    const suite = try Experimental.Patterns.CheckSuite.run(batch, {
+      checks: {
+        size: rows => succeed(rows.length <= 4),
+        names: rows => succeed(rows.every(row => /^[a-z]+$/.test(row.id)))
+      },
+      concurrency: 2, continueOnFail: true, strategy: "all-pass"
+    })
+    if (!suite.verdict) throw new Error("Invalid batch")
+  }
+}
+job Land {
+  needs [Verify]; tier "write"; timeout "30 seconds"
+  run(ctx) {
+    try ctx.shell("mkdir -p .civibe; : > .civibe/landed")
+    const queue = try Experimental.Patterns.MergeQueue.run({}, {
+      members: batch.map(row => ({
+        ...row, run: () => ctx.shell("echo " + row.id + " >> .civibe/landed")
+      })),
+      concurrency: 1, failurePolicy: "halt"
+    })
+    ctx.log(queue.order.join(" -> "))
+  }
+}
+pipeline Queue { on [pull_request]; jobs [Verify, Land] }

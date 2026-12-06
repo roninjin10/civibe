@@ -1,0 +1,38 @@
+// A local control plane. Touch .civibe/fail-smoke to exercise rollback.
+artifact PlanFile { type schema { target: string }; path ".civibe/cloud/plan" }
+job Plan {
+  timeout "30 seconds"; produces PlanFile
+  run(ctx) {
+    try ctx.shell("mkdir -p .civibe/cloud; echo v2 > .civibe/cloud/plan")
+    return { target: "v2" }
+  }
+}
+job Authorize {
+  needs [Plan]; approval "operator"; timeout "30 seconds"
+  run(ctx) { try ctx.shell("cd .civibe/cloud; rm -f ready; echo v1 > live") }
+}
+job Canary {
+  needs [Authorize]; consumes [PlanFile]; timeout "30 seconds"; tier "write"
+  run(ctx) {
+    try ctx.shell("cd .civibe/cloud; cp plan canary && touch ready")
+  }
+}
+job Smoke {
+  needs [Authorize]; timeout "30 seconds"
+  run(ctx) {
+    defer (exit) {
+      if (exit._tag === "Failure") {
+        try ignore(ctx.shell("cd .civibe/cloud; cp live canary; echo reverted > rollback"))
+      }
+    }
+    try ctx.shell("cd .civibe/cloud; for i in $(seq 1 50); do test -f ready && break; sleep .1; done; test -f ready && grep -qx v2 canary && test ! -f ../fail-smoke")
+  }
+}
+job Rollout {
+  needs [Canary, Smoke]; tier "irreversible"; approval "operator"; timeout "30 seconds"
+  run(ctx) { try ctx.shell("cd .civibe/cloud; cp canary live") }
+}
+pipeline Cloud {
+  on [push "main"]; concurrency "production"
+  jobs [Plan, Authorize, Canary, Smoke, Rollout]
+}

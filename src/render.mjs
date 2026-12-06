@@ -1,0 +1,58 @@
+export function graph({ waves, jobs }) {
+  const ascii = [],
+    mermaid = ["flowchart LR"];
+  waves.forEach((wave, i) => {
+    ascii.push("Wave " + (i + 1) + "  " + wave.join(" || "));
+    for (const name of wave) {
+      const j = jobs.find((j) => j.name === name);
+      const label = [
+        name,
+        j.produces && "produces " + j.produces,
+        ...j.consumes.map((a) => "reads " + a),
+        ...j.secrets.map((s) => "secret " + s),
+        j.approval && "gate " + j.approval,
+      ]
+        .filter(Boolean)
+        .join(" / ");
+      mermaid.push(
+        "  j_" + name + '["' + label.replace(/[^a-zA-Z0-9 _/.-]/g, "") + '"]',
+      );
+      for (const dep of j.needs) mermaid.push("  j_" + dep + " --> j_" + name);
+    }
+  });
+  return [...ascii, "", "```mermaid", ...mermaid, "```"].join("\n");
+}
+export function workflow({ fileName, pipeline: p }) {
+  if (
+    !p ||
+    !/^([\w./-]+)\.ci$/.test(fileName) ||
+    fileName.startsWith("/") ||
+    fileName.includes("..") ||
+    (p.concurrency && !/^[\w.-]+$/.test(p.concurrency))
+  )
+    throw Error("Expected a pipeline, a safe group and a relative .ci path");
+  const branches = p.on
+    .filter((x) => x.startsWith("push "))
+    .map((x) => x.slice(5));
+  return [
+    "name: " + JSON.stringify(p.name),
+    "on:",
+    branches.length && "  push: { branches: " + JSON.stringify(branches) + " }",
+    p.on.includes("pull_request") && "  pull_request: {}",
+    "permissions: { contents: read }",
+    p.concurrency && "concurrency: " + JSON.stringify(p.concurrency),
+    "jobs:",
+    "  pipeline:",
+    "    runs-on: ubuntu-24.04",
+    "    timeout-minutes: 30",
+    "    steps:",
+    "      - uses: actions/checkout@v6",
+    "        with: { persist-credentials: false }",
+    "      - uses: actions/setup-node@v6",
+    "        with: { node-version: 24 }",
+    "      - run: npm ci",
+    "      - run: npx --no-install civibe run " + fileName,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}

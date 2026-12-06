@@ -61,7 +61,7 @@ export function compile(mods, emit = false) {
           ],
         },
         files: [...files, driver],
-        vibe: { sidecarDir: "types" },
+        vibe: { sidecarDir: "types", experimental: ["builtins"] },
       }),
     );
     const exe = join(
