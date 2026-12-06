@@ -1,0 +1,10 @@
+{
+  "name":"civibe","version":"0.1.0","type":"module","license":"MIT",
+  "repository":"github:roninjin10/civibe","engines":{"node":">=24"},
+  "bin":{"civibe":"./bin/civibe.mjs"},
+  "exports":{".":"./src/run.mjs","./compiler":"./src/compiler.mjs"},
+  "files":["bin","src","SKILL.md","docs/language.md","examples"],
+  "scripts":{"test":"node --test test/*.test.mjs","check":"node bin/civibe.mjs check examples/*.ci"},
+  "dependencies":{"vibelang":"0.0.16","vibelang-runtime":"0.0.16","effect":"4.2.0","typescript":"6.0.3","@types/node":"24"},
+  "devDependencies":{"prettier":"3","gpt-tokenizer":"3.4.0","yaml":"2"}
+}

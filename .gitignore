@@ -1,0 +1,4 @@
+node_modules/
+.civibe/
+dist/
+*.ci.vibe
