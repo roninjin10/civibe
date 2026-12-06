@@ -1,0 +1,49 @@
+secret NPM_TOKEN { hosts ["registry.npmjs.org"]; methods [PUT, POST] }
+artifact DistBundle { type schema { version: string; file: string }; path "dist/**" }
+
+job Lint {
+  timeout "1 minute"; cache key ["src/*.mjs"]
+  run(ctx) {
+    try ctx.shell("for f in src/*.mjs; do node --check \"$f\" || exit 1; done")
+  }
+}
+job Typecheck {
+  timeout "2 minutes"; cache key ["examples/*.ci", "package-lock.json"]
+  run(ctx) {
+    try ctx.shell("node bin/civibe.mjs check examples/*.ci")
+  }
+}
+job Unit {
+  timeout "1 minute"; cache key ["test/compiler.test.mjs", "src/*.mjs"]
+  run(ctx) {
+    try ctx.shell("node --test test/compiler.test.mjs")
+  }
+}
+job Build {
+  needs [Lint, Typecheck, Unit]; produces DistBundle
+  timeout "1 minute"; cache key ["package.json", "bin/*.mjs"]
+  run(ctx) {
+    try ctx.shell("mkdir -p dist && npm pack --ignore-scripts --pack-destination dist --silent")
+    return { version: "0.1.0", file: "dist/civibe-0.1.0.tgz" }
+  }
+}
+job E2E {
+  needs [Build]; consumes [DistBundle]; timeout "1 minute"
+  run(ctx) {
+    const url = try ctx.serve()
+    defer try ctx.close()
+    try ctx.shell("curl -fsS " + url + " && tar tzf " + ctx.artifacts.DistBundle.file)
+  }
+}
+job Release {
+  needs [E2E]; consumes [DistBundle]; timeout "1 minute"
+  tier "irreversible"; approval "maintainer"; secrets [NPM_TOKEN]
+  run(ctx) {
+    ctx.log("Staging " + ctx.artifacts.DistBundle.version)
+    try ctx.shell("npm publish --dry-run --ignore-scripts " + ctx.artifacts.DistBundle.file)
+  }
+}
+pipeline Monorepo {
+  on [push "main", pull_request]; concurrency "monorepo"
+  jobs [Lint, Typecheck, Unit, Build, E2E, Release]
+}
