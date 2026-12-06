@@ -27,3 +27,4 @@ jobs:
           if node bin/civibe.mjs run examples/cloud-deploy.ci --approve operator; then exit 1; fi
           grep -qx reverted .civibe/cloud/rollback
           grep -qx v1 .civibe/cloud/canary
+      - run: bash test/package.sh
