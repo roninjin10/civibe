@@ -24,7 +24,7 @@ job Build {
   timeout "1 minute"; cache key ["package.json", "bin/*.mjs"]
   run(ctx) {
     try ctx.shell("mkdir -p dist && npm pack --ignore-scripts --pack-destination dist --silent")
-    return { version: "0.1.0", file: "dist/civibe-0.1.0.tgz" }
+    return { version: "0.1.0", file: "./dist/civibe-0.1.0.tgz" }
   }
 }
 job E2E {
@@ -40,7 +40,7 @@ job Release {
   tier "irreversible"; approval "maintainer"; secrets [NPM_TOKEN]
   run(ctx) {
     ctx.log("Staging " + ctx.artifacts.DistBundle.version)
-    try ctx.shell("npm publish --dry-run --ignore-scripts " + ctx.artifacts.DistBundle.file)
+    try ctx.shell("npm publish --dry-run --offline --ignore-scripts " + ctx.artifacts.DistBundle.file)
   }
 }
 pipeline Monorepo {

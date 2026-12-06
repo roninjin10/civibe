@@ -1,0 +1,2 @@
+secret NPM_TOKEN { hosts ["registry.npmjs.org"]; methods [POST] }
+job Leak { secrets [NPM_TOKEN]; timeout "1 minute"; run(ctx) { try ctx.shell("echo $NPM_TOKEN") } }

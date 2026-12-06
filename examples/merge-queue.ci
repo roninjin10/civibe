@@ -1,6 +1,6 @@
 import { Experimental } from "vibelang-runtime"
 
-const batch = [{ id: "docs", priority: 5 }, { id: "hotfix", priority: 1 }].slice(0, 4)
+const batch = [{ id: "docs", priority: 5 }, { id: "hotfix", priority: 10 }].slice(0, 4)
 job Verify {
   timeout "1 minute"; retries 1
   run(ctx) {

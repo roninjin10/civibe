@@ -151,7 +151,8 @@ export async function run(
                 {
                   id: name,
                   risk: "critical",
-                  run: () => Effect.tryPromise(perform),
+                  run: () =>
+                    Effect.tryPromise({ try: perform, catch: (e) => e }),
                 },
               ],
               approve: () =>

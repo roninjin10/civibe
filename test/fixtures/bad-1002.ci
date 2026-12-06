@@ -1,0 +1,3 @@
+artifact Out { type schema { id: string }; path "out" }
+job Build { produces Out; timeout "1 minute"; run(ctx) { return {id:"ok"} } }
+job Test { consumes [Out]; timeout "1 minute"; run(ctx) {} }

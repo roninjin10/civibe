@@ -1,0 +1,1 @@
+secret Token { hosts ["*.invalid"]; methods [PUT] }

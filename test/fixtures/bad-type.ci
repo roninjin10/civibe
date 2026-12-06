@@ -1,0 +1,7 @@
+job Typed {
+  timeout "1 minute"
+  run(ctx) {
+    const broken: number = "wrong"
+    ctx.log(String(broken))
+  }
+}
