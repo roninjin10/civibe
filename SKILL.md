@@ -5,7 +5,7 @@ description: Author, validate, run and review typed .ci pipelines, release gates
 
 # CiVibe
 
-Use Node 24 on Linux in an ESM project. From this checkout run `npm ci` and `ci=./bin/civibe.mjs`. For an installed package use `npx --no-install civibe`. Read [the language guide](docs/language.md) and start with the nearest example.
+Use Node 26.15.1 on Linux in an ESM project. From this checkout run `npm ci` and `ci=./bin/civibe.mjs`. For an installed package use `npx --no-install civibe`. Read [the language guide](docs/language.md) and start with the nearest example.
 
 1. Describe each artifact as a schema and project-relative file glob. Return JSON data from exactly one producer. List consumers in the pipeline, give each a transitive dependency on the producer and declare `consumes`.
 2. Bound every job with a timeout. Retry only idempotent work. Put `defer` immediately after acquisition. Include all inputs in explicit cache keys and keep credentials and writes out of caches.

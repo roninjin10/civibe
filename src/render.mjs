@@ -46,10 +46,10 @@ export function workflow({ fileName, pipeline: p }) {
     "    runs-on: ubuntu-24.04",
     "    timeout-minutes: 30",
     "    steps:",
-    "      - uses: actions/checkout@v6",
+    "      - uses: actions/checkout@v7",
     "        with: { persist-credentials: false }",
-    "      - uses: actions/setup-node@v6",
-    "        with: { node-version: 24 }",
+    "      - uses: actions/setup-node@v7",
+    "        with: { node-version: 26.15.1 }",
     "      - run: npm ci",
     "      - run: npx --no-install civibe run " + fileName,
   ]

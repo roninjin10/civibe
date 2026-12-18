@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/roninjin10/civibe/actions/workflows/ci.yml/badge.svg)](https://github.com/roninjin10/civibe/actions/workflows/ci.yml)
 
-Write a pipeline in a `.ci` file, typecheck it with VibeLang 0.0.16 and run it locally on Effect 4.2.0. CiVibe checks the dependency graph, artifact contracts, time bounds, approval requirements and credential policies before it starts a job.
+Write a pipeline in a `.ci` file, typecheck it with VibeLang 0.0.16 and run it locally on Effect 4.2.1. CiVibe checks the dependency graph, artifact contracts, time bounds, approval requirements and credential policies before it starts a job.
 
 ```mermaid
 flowchart LR
@@ -14,7 +14,7 @@ flowchart LR
 
 ## Try it
 
-From this checkout on Linux with Node 24 and curl, run
+From this checkout on Linux with Node 26.15.1 and curl, run
 
 ```sh
 npm ci
@@ -57,7 +57,7 @@ mkdir -p .github/workflows
 ./bin/civibe.mjs emit-gha examples/merge-queue.ci > .github/workflows/queue.yml
 ```
 
-The bridge uses a read-only checkout, Node 24, a locked install and `npx --no-install civibe run`. It supplies no credentials or approvals. The [CI workflow](.github/workflows/ci.yml) checks every example, runs the tests and exercises the examples with local fixtures.
+The bridge uses a read-only checkout, Node 26.15.1, a locked install and `npx --no-install civibe run`. It supplies no credentials or approvals. The [CI workflow](.github/workflows/ci.yml) checks every example, runs the tests and exercises the examples with local fixtures.
 
 | Six-job example | Nonblank lines | Tokens |
 | --- | ---: | ---: |
