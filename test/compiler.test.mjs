@@ -85,6 +85,49 @@ test("multiline schema and inline expressions keep original lines and columns", 
     (e) => e.message.includes("inline.ci(4," + column + ")"),
   );
 });
+test("regex literals containing braces follow operators", () => {
+  for (const expression of [
+    'true && /\\{/.test("{")',
+    'false || /=\\{/.test("={")',
+    'false || /\\{/.test("{")',
+    '!/\\{/.test("{")',
+    'true ? /\\{/.test("{") : false',
+    '"" + /\\{/.source',
+    "4! / 2",
+  ]) {
+    const source =
+      'job A { timeout "5 seconds"; run(ctx) { const x = ' +
+      expression +
+      " } }";
+    assert.deepEqual(lower({ source }).diagnostics, [], expression);
+  }
+});
+test("Actions limit covers declared timeouts, waves and retries", () => {
+  const minutes = (timeout, retries = 0) => {
+    const job = (name, needs) =>
+      `job ${name} { timeout "${timeout}"; retries ${retries}; needs [${needs}]; run(ctx) { ctx.log("ok") } }\n`;
+    const m = analyze({
+      fileName: "long.ci",
+      source:
+        job("A", "") +
+        job("B", "") +
+        job("C", "A, B") +
+        "pipeline Long { on [pull_request]; jobs [A, B, C] }",
+    });
+    assert.deepEqual(m.diagnostics, []);
+    return parse(workflow(m)).jobs.pipeline["timeout-minutes"];
+  };
+  assert.equal(minutes("1 minute"), 30);
+  assert.equal(minutes("45 minutes"), 101);
+  assert.equal(minutes("45 minutes", 1), 191);
+  assert.equal(minutes("6 hours"), 360);
+});
+test("committed evidence shim matches the renderer", () => {
+  assert.equal(
+    readFileSync("docs/evidence/shim.yml", "utf8"),
+    workflow(read("examples/monorepo-ci.ci")) + "\n",
+  );
+});
 test("typed artifacts catch incorrect producer and consumer fields", () => {
   const source =
     'artifact Bundle { type schema { count: number }; path "dist/**" }\njob A { timeout "2 seconds"; produces Bundle; run(ctx) { return { count:"wrong" } } }\njob B { timeout "1 second"; needs [A]; consumes [Bundle]; run(ctx) { ctx.log(ctx.artifacts.Bundle.missing) } }';

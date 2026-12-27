@@ -1,17 +1,17 @@
 {
-  "node": "v24.22.2",
+  "node": "v26.15.1",
   "ci": {
     "loc": 48,
     "tokens": 481
   },
   "yaml": {
     "loc": 73,
-    "tokens": 651
+    "tokens": 671
   },
   "shim": {
     "loc": 17,
-    "tokens": 135
+    "tokens": 139
   },
-  "medianMs": 0.344,
-  "p95Ms": 0.671
+  "medianMs": 0.129,
+  "p95Ms": 0.276
 }

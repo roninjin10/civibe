@@ -22,7 +22,19 @@ export function graph({ waves, jobs }) {
   });
   return [...ascii, "", "```mermaid", ...mermaid, "```"].join("\n");
 }
-export function workflow({ fileName, pipeline: p }) {
+// Worst case for the sequential waves, including the worker watchdog's grace,
+// plus ten minutes for setup. GitHub-hosted jobs stop at 360 minutes.
+function limit(waves, jobs) {
+  const byName = new Map(jobs.map((j) => [j.name, j]));
+  const worst = (name) => {
+    const j = byName.get(name);
+    return (j.ms + 3000) * (Number(j.retries) + 1);
+  };
+  let ms = 0;
+  for (const wave of waves) ms += Math.max(...wave.map(worst));
+  return Math.min(360, Math.max(30, Math.ceil(ms / 60000) + 10));
+}
+export function workflow({ fileName, pipeline: p, waves, jobs }) {
   if (
     !p ||
     !/^([\w./-]+)\.ci$/.test(fileName) ||
@@ -44,7 +56,7 @@ export function workflow({ fileName, pipeline: p }) {
     "jobs:",
     "  pipeline:",
     "    runs-on: ubuntu-24.04",
-    "    timeout-minutes: 30",
+    "    timeout-minutes: " + limit(waves, jobs),
     "    steps:",
     "      - uses: actions/checkout@v7",
     "        with: { persist-credentials: false }",

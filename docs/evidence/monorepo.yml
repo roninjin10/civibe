@@ -11,26 +11,26 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 1
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with: { node-version: 24 }
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26.15.1 }
       - run: for f in src/*.mjs; do node --check "$f" || exit 1; done
   typecheck:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with: { node-version: 24 }
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26.15.1 }
       - run: npm ci
       - run: node bin/civibe.mjs check examples/*.ci
   unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 1
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with: { node-version: 24 }
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26.15.1 }
       - run: npm ci
       - run: node --test test/compiler.test.mjs
   build:
@@ -38,9 +38,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 1
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with: { node-version: 24 }
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26.15.1 }
       - run: mkdir -p dist && npm pack --ignore-scripts --pack-destination dist --silent
       - uses: actions/upload-artifact@v7
         with:
@@ -66,8 +66,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 1
     steps:
-      - uses: actions/setup-node@v6
-        with: { node-version: 24 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 26.15.1 }
       - uses: actions/download-artifact@v8
         with: { name: DistBundle, path: dist }
       - run: npm publish --dry-run --offline --ignore-scripts ./dist/civibe-0.1.0.tgz

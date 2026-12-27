@@ -11,12 +11,14 @@ function safe(path) {
       throw Error("Symlinks unsupported in cache");
   return rel;
 }
-function files(patterns) {
+function paths(patterns) {
   return [...new Set(fs.globSync(patterns))]
     .sort()
     .map(safe)
-    .filter((p) => fs.statSync(p).isFile())
-    .map((p) => [p, digest(fs.readFileSync(p))]);
+    .filter((p) => fs.statSync(p).isFile());
+}
+function files(patterns) {
+  return paths(patterns).map((p) => [p, digest(fs.readFileSync(p))]);
 }
 function put(path, bytes) {
   fs.mkdirSync(dirname(path), { recursive: true });
@@ -43,6 +45,12 @@ export function cache(dir, m, j, upstream) {
     load() {
       if (!j.cache || !fs.existsSync(path)) return;
       const entry = JSON.parse(fs.readFileSync(path));
+      if (artifact) {
+        // Only the producer knows which files it may replace or remove.
+        // Rebuild before writing anything if restoring would mix two outputs.
+        const declared = new Set(entry.files.map(([p]) => p));
+        if (paths([artifact.path]).some((p) => !declared.has(p))) return;
+      }
       for (const [p, hash] of entry.files) {
         if (
           !artifact ||

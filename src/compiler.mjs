@@ -17,15 +17,15 @@ function scan(source) {
   const tokens = [],
     templates = [];
   let depth = 0,
-    prev = "";
+    operand = false;
   for (
     let k = scanner.scan();
     k !== ts.SyntaxKind.EndOfFileToken;
     k = scanner.scan()
   ) {
     if (
-      k === ts.SyntaxKind.SlashToken &&
-      /^(?:=|return|\(|,|:|=>|\[)$/.test(prev)
+      operand &&
+      (k === ts.SyntaxKind.SlashToken || k === ts.SyntaxKind.SlashEqualsToken)
     )
       k = scanner.reScanSlashToken();
     if (k === ts.SyntaxKind.CloseBraceToken && templates.at(-1) === depth) {
@@ -43,7 +43,10 @@ function scan(source) {
       end: scanner.getTextPos(),
       value: k === ts.SyntaxKind.StringLiteral ? scanner.getTokenValue() : raw,
     });
-    prev = raw;
+    // `!` keeps the state: a prefix `!` still expects an operand, a postfix
+    // `x!` does not.
+    if (raw !== "!")
+      operand = /^(?:=|return|\(|,|:|=>|\[|&&|\|\||\?\??|\+|\{|;)$/.test(raw);
   }
   return tokens;
 }

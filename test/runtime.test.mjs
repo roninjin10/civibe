@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { setTimeout as sleep } from "node:timers/promises";
+import { cache } from "../src/cache.mjs";
 import { run } from "../src/run.mjs";
 const dir = fs.mkdtempSync(".civibe-tests-");
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -9,6 +13,35 @@ const execute = (source, options = {}) => {
   fs.writeFileSync(file, source.replaceAll("@dir", dir));
   return run(file, { cacheDir: dir + "/cache", receipts: dir, ...options });
 };
+test("an extra artifact file forces a rebuild before any cached write", () => {
+  const out = dir + "/versions";
+  const m = {
+    source: "pipeline",
+    artifacts: [{ name: "Bundle", path: out + "/**" }],
+  };
+  const j = { name: "Build", produces: "Bundle", cache: [dir + "/version"] };
+  function build(version) {
+    fs.writeFileSync(dir + "/version", version);
+    const c = cache(dir + "/cache", m, j, []);
+    const hit = c.load();
+    if (!hit) {
+      if (version === "a" && fs.existsSync(out)) {
+        // The cache left the previous output alone for the producer.
+        assert.deepEqual(fs.readdirSync(out), ["b.txt"]);
+      }
+      fs.rmSync(out, { recursive: true, force: true });
+      fs.mkdirSync(out);
+      fs.writeFileSync(out + "/" + version + ".txt", version);
+      c.save({ version });
+    }
+    assert.deepEqual(fs.readdirSync(out), [version + ".txt"]);
+    return Boolean(hit);
+  }
+  assert.equal(build("a"), false);
+  assert.equal(build("b"), false);
+  assert.equal(build("a"), false);
+  assert.equal(build("a"), true);
+});
 test("parallel barrier, typed value, file restore, cold and warm attempts", async () => {
   const source = `artifact DistBundle { type schema { count: number }; path "@dir/out/**" }
 job Build { timeout "10 seconds"; cache key ["@dir/input"]; produces DistBundle
@@ -97,6 +130,38 @@ pipeline Failure { on [pull_request]; jobs [E2E] }`);
   assert.equal(j.cleanedUp, true);
   assert.deepEqual(j.logs.slice(-2), ["second", "first"]);
   await assert.rejects(fetch(j.logs[0]));
+});
+test("failed shell commands keep their output in the receipt", async () => {
+  const r = await execute(`job Fail {
+ timeout "10 seconds"
+ run(ctx) { try ctx.shell("echo 'assertion detail'; echo 'error detail' >&2; exit 1") }
+}
+pipeline Diagnose { on [pull_request]; jobs [Fail] }`);
+  assert.equal(r.jobs[0].status, "failed");
+  const logs = r.jobs[0].logs.join("\n");
+  assert.match(logs, /assertion detail/);
+  assert.match(logs, /error detail/);
+});
+test("interrupting the CLI stops the running shell", async () => {
+  fs.writeFileSync(
+    dir + "/interrupt.ci",
+    `job Slow { timeout "30 seconds"; run(ctx) { try ctx.shell("touch started; sleep 3; touch marker") } }
+pipeline Interrupt { on [pull_request]; jobs [Slow] }`,
+  );
+  const child = spawn(
+    process.execPath,
+    [fs.realpathSync("bin/civibe.mjs"), "run", "interrupt.ci"],
+    { cwd: dir, stdio: "ignore" },
+  );
+  const exited = once(child, "exit");
+  const started = () => fs.existsSync(dir + "/started");
+  for (let i = 0; i < 600 && child.exitCode === null && !started(); i++)
+    await sleep(50);
+  child.kill("SIGINT");
+  await exited;
+  assert.ok(started(), "job never started");
+  await sleep(4000);
+  assert.ok(!fs.existsSync(dir + "/marker"));
 });
 test("bounded retry after timeout", async () => {
   const r =

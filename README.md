@@ -61,9 +61,9 @@ The bridge uses a read-only checkout, Node 26.15.1, a locked install and `npx --
 
 | Six-job example | Nonblank lines | Tokens |
 | --- | ---: | ---: |
-| Raw Actions | 73 | 651 |
+| Raw Actions | 73 | 671 |
 | Native CiVibe | 48 | 481 |
-| CiVibe plus generated bridge | 65 | 616 |
+| CiVibe plus generated bridge | 65 | 620 |
 
 [Comparison, bug catches and method](docs/evidence/comparison.md) · [Verification](docs/evidence/README.md) · [Language reference](docs/language.md) · [Agent skill](SKILL.md)
 
@@ -75,4 +75,4 @@ The bridge uses a read-only checkout, Node 26.15.1, a locked install and `npx --
 
 **Use trusted pipelines on isolated runners.** Jobs run in separate processes with filtered environments. The parent binds credentials at HTTPS egress through Experimental.Secrets. This protects the supported job API from accidental disclosure. Workers share the OS account and filesystem. Keep hostile code away from secrets. CLI approval is a local operator decision, with no identity verification or durable resume.
 
-Run `npm test` for the executable proofs. Warm static lowering measured 0.344 ms median in the recorded sandbox run. Full Vibe checking starts a separate compiler process.
+Run `npm test` for the executable proofs. Warm static lowering measured 0.129 ms median in the recorded sandbox run. Full Vibe checking starts a separate compiler process.

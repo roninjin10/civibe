@@ -4,12 +4,12 @@ Compare [monorepo-ci.ci](../../examples/monorepo-ci.ci) with [monorepo.yml](mono
 
 | Representation | Nonblank lines | o200k_base tokens |
 | --- | ---: | ---: |
-| Handwritten Actions workflow | 73 | 651 |
+| Handwritten Actions workflow | 73 | 671 |
 | Native .ci | 48 | 481 |
-| Generated Actions bridge | 17 | 135 |
-| .ci and bridge combined | 65 | 616 |
+| Generated Actions bridge | 17 | 139 |
+| .ci and bridge combined | 65 | 620 |
 
-Native authors maintain 25 fewer lines and 170 fewer tokens in this example. Counting the generated bridge reduces the difference to 8 lines and 35 tokens. The bridge has a single runner and checkout. The handwritten baseline uses separate hosted runners and artifact transfer. The baseline omits step caching and requires a maintainer environment with reviewer rules configured in GitHub. The .ci example caches four read jobs and declares an npm binding. Neither example sends a credential or performs a real publish. The baseline is parsed as YAML for measurement. Only the CiVibe pipeline runs in this repository's CI.
+Native authors maintain 25 fewer lines and 190 fewer tokens in this example. Counting the generated bridge reduces the difference to 8 lines and 51 tokens. The bridge has a single runner and checkout. The handwritten baseline uses separate hosted runners and artifact transfer. The baseline omits step caching and requires a maintainer environment with reviewer rules configured in GitHub. The .ci example caches four read jobs and declares an npm binding. Neither example sends a credential or performs a real publish. The baseline is parsed as YAML for measurement. Only the CiVibe pipeline runs in this repository's CI.
 
 ## What catches a mistake?
 
@@ -23,4 +23,4 @@ Native authors maintain 25 fewer lines and 170 fewer tokens in this example. Cou
 | Wildcard credential host or literal off-host POST | No host binding in the workflow | CI1001 or CI1009 |
 | Shell echo of a declared token | Log masking may apply after expansion | CI1009 plus filtered worker environment |
 
-Run `node docs/evidence/measure.mjs` after `npm ci`. It counts nonblank lines and tokenizes the full text including whitespace with gpt-tokenizer 3.4.0. The [recorded measurements](measurements.json) used Node 24.22.2 in a 4-vCPU Cloudflare Sandbox. After 30 warmups, 500 synchronous lowerings of the six-job file took 0.344 ms median and 0.671 ms p95. This includes scanning, validation, scheduling and code generation. Module loading, disk access and `vibe --noEmit` are excluded. No hosted-run speedup is inferred.
+Run `node docs/evidence/measure.mjs` after `npm ci`. It counts nonblank lines and tokenizes the full text including whitespace with gpt-tokenizer 4.1.2. The [recorded measurements](measurements.json) used Node 26.15.1 in a 4-vCPU Cloudflare Sandbox. After 30 warmups, 500 synchronous lowerings of the six-job file took 0.129 ms median and 0.276 ms p95. This includes scanning, validation, scheduling and code generation. Module loading, disk access and `vibe --noEmit` are excluded. No hosted-run speedup is inferred.

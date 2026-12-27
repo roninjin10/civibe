@@ -33,9 +33,11 @@ Jobs accept `needs [A, B]`, `consumes [Bundle]`, `produces Bundle`, `secrets [NP
 
 Timeouts are positive whole milliseconds (or ms), seconds, minutes or hours up to six hours per attempt. Retries count additional attempts, from 0 through 10. A timeout interrupts the Effect. A worker watchdog allows three extra seconds for startup and cleanup before killing its process group. Finalizers run in LIFO order on normal Effect exits, failure and cooperative interruption. SIGKILL, host loss and noncooperative code can bypass cleanup.
 
+If the parent exits early, for example on Ctrl-C, workers stop their process groups when they receive the disconnect event. Blocking synchronous code can delay that event. Do not rely on finalizers running after an interruption.
+
 ## Job context
 
-- `try ctx.shell(command)` runs a POSIX shell, logs bounded output and returns stdout. Use only trusted commands and quote untrusted data outside shell strings.
+- `try ctx.shell(command)` runs a POSIX shell, logs bounded output whether the command succeeds or fails, and returns stdout on success. Use only trusted commands and quote untrusted data outside shell strings.
 - `ctx.log(text)` appends a redacted entry to the receipt.
 - `ctx.artifacts.Bundle` reads the declared JSON metadata. Files live in the shared working directory. Return metadata from the producer. The Vibe checker validates shapes statically. There is no runtime schema decoder for arbitrary external JSON.
 - `const url = try ctx.serve()` acquires a loopback HTTP fixture on an ephemeral port. Immediately register `defer try ctx.close()`.
@@ -64,8 +66,12 @@ A generated Effect driver uses `try.all` for each topological wave. A wave waits
 
 Cache keys hash the module text, job name, Node version, platform, architecture, matching input paths and bytes, and upstream fingerprints. Include imported modules, scripts, lockfiles and tool settings in cache inputs. Missing globs contribute no files. Cache only deterministic read jobs without secrets or approvals. Successful entries store JSON plus SHA-256 file blobs. Hits verify and restore the bytes before downstream execution. File permissions and symlinks are outside the cache contract. Use a private cache for each trust domain.
 
+If a workspace file matches the artifact glob but is absent from the cached manifest, CiVibe reruns the producer before restoring any files. Producers own cleanup. Clear a dedicated output directory at the start of each attempt or run in a fresh workspace. Otherwise the next cache entry can include leftover files.
+
 The parent holds declared secrets. Workers and their shells inherit only PATH and LANG from the execution environment. The parent uses Experimental.Secrets placeholders, an audit service, an exact-host egress layer and manual redirects. Raw stdout and stderr from workers are discarded. The broker scrubs responses, and the parent masks literal secret values in structured logs and errors. The static scan targets common direct references and literal calls and can flag matching comments. Dynamic requests still pass the broker.
 
 **Run reviewed code only.** A forked worker shares the runner's OS identity, filesystem and network. Malicious code could read process state or credential files, modify tools, or use its own networking. Run untrusted revisions in a separate sandbox with no credentials or shared cache. Keep secrets out of PATH, command lines, workspace files and artifacts. A permitted host can act on an authorized request. Review endpoint and body as well as host.
+
+The Actions bridge derives `timeout-minutes` from the longest job in each wave, including retries, plus ten minutes for setup. The value is at least 30 and is capped at 360, the GitHub-hosted job limit. Split pipelines that can need longer.
 
 Native runs overwrite `.civibe/run.json`, `run.md` and `run.xml`. Exit codes are 0 for success, 1 for check or job failure and 2 for blocked approval. Dry runs validate and print waves without starting jobs. The Actions bridge installs from the lockfile, uses a read-only token, disables checkout credential persistence and passes no approvals or secrets. A gated bridge will exit 2 until an operator supplies a separate, protected release path.

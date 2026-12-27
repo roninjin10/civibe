@@ -9,6 +9,12 @@ let server,
   cleanedUp = false,
   seq = 0;
 const replies = new Map();
+// The worker leads its own process group, so stop its shells if the parent dies.
+if (typeof process.send === "function") {
+  const stop = () => process.kill(-process.pid, "SIGKILL");
+  process.once("disconnect", stop);
+  if (!process.connected) stop();
+}
 process.on("message", async (message) => {
   if (message.reply) {
     const cb = replies.get(message.reply);
@@ -27,6 +33,9 @@ process.on("message", async (message) => {
           signal,
           env: { PATH: process.env.PATH, LANG: "C.UTF-8" },
           maxBuffer: 4 * 1024 * 1024,
+        }).catch((e) => {
+          if (e.stdout || e.stderr) log((e.stdout ?? "") + (e.stderr ?? ""));
+          throw e;
         });
         if (stdout || stderr) log(stdout + stderr);
         return stdout;
