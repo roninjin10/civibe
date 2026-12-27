@@ -122,6 +122,34 @@ test("Actions limit covers declared timeouts, waves and retries", () => {
   assert.equal(minutes("45 minutes", 1), 191);
   assert.equal(minutes("6 hours"), 360);
 });
+test("each of 64 four-job DAGs schedules each job once at its longest dependency depth", () => {
+  const names = ["A", "B", "C", "D"];
+  const edges = names.flatMap((from, i) =>
+    names.slice(i + 1).map((to) => [from, to]),
+  );
+  for (let mask = 0; mask < 1 << edges.length; mask++) {
+    const needs = new Map(names.map((name) => [name, []]));
+    edges.forEach(([from, to], bit) => {
+      if (mask & (1 << bit)) needs.get(to).push(from);
+    });
+    const depth = new Map();
+    const jobs = names.map((name) => {
+      const deps = needs.get(name);
+      depth.set(name, Math.max(0, ...deps.map((dep) => depth.get(dep) + 1)));
+      return `job ${name} { timeout "5 seconds"; needs [${deps.join(", ")}]; run(ctx) { ctx.log("ok") } }`;
+    });
+    // Reverse the pipeline order so it cannot stand in for dependency order.
+    const source = jobs.join("\n") +
+      "\npipeline Build { on [pull_request]; jobs [D, C, B, A] }";
+    const { diagnostics, waves } = analyze({ source, fileName: "graph.ci" });
+    assert.deepEqual(diagnostics, [], `graph ${mask}`);
+    assert.deepEqual(waves.flat().sort(), names, `graph ${mask}`);
+    waves.forEach((wave, index) => {
+      for (const name of wave)
+        assert.equal(index, depth.get(name), `graph ${mask}, job ${name}`);
+    });
+  }
+});
 test("committed evidence shim matches the renderer", () => {
   assert.equal(
     readFileSync("docs/evidence/shim.yml", "utf8"),
