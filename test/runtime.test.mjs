@@ -163,6 +163,55 @@ pipeline Interrupt { on [pull_request]; jobs [Slow] }`,
   await sleep(4000);
   assert.ok(!fs.existsSync(dir + "/marker"));
 });
+test("exhausted retries skip dependents while independent jobs pass", async () => {
+  const r = await execute(`job Build {
+ timeout "10 seconds"; retries 2
+ run(ctx) { try ctx.shell("exit 7") }
+}
+job Test {
+ timeout "10 seconds"; needs [Build]
+ run(ctx) { ctx.log("dependent executed") }
+}
+job Lint {
+ timeout "10 seconds"
+ run(ctx) { ctx.log("independent executed") }
+}
+pipeline Isolation { on [pull_request]; jobs [Build,Test,Lint] }`);
+  assert.equal(r.passed, false);
+  assert.equal(r.jobs.length, 3);
+  const jobs = Object.fromEntries(r.jobs.map((j) => [j.name, j]));
+  assert.equal(jobs.Build.status, "failed");
+  assert.equal(jobs.Build.attempts, 3);
+  assert.equal(jobs.Test.status, "skipped");
+  assert.equal(jobs.Test.attempts, 0);
+  assert.equal(jobs.Test.cached, false);
+  assert.deepEqual(jobs.Test.logs, []);
+  assert.equal(jobs.Lint.status, "passed");
+  assert.equal(jobs.Lint.attempts, 1);
+  assert.deepEqual(jobs.Lint.logs, ["independent executed"]);
+});
+test("denied approval skips dependents and fails the report", async () => {
+  const r = await execute(`job Build {
+ timeout "10 seconds"; tier "irreversible"; approval "dependency-release"
+ run(ctx) { ctx.log("approved job executed") }
+}
+job Test {
+ timeout "10 seconds"; needs [Build]
+ run(ctx) { ctx.log("dependent executed") }
+}
+pipeline DeniedDependency { on [pull_request]; jobs [Build,Test] }`);
+  assert.equal(r.passed, false);
+  assert.equal(r.jobs.length, 2);
+  const jobs = Object.fromEntries(r.jobs.map((j) => [j.name, j]));
+  assert.equal(jobs.Build.status, "blocked");
+  assert.equal(jobs.Build.gate, "dependency-release");
+  assert.equal(jobs.Build.attempts, 0);
+  assert.deepEqual(jobs.Build.logs, []);
+  assert.equal(jobs.Test.status, "skipped");
+  assert.equal(jobs.Test.attempts, 0);
+  assert.equal(jobs.Test.cached, false);
+  assert.deepEqual(jobs.Test.logs, []);
+});
 test("bounded retry after timeout", async () => {
   const r =
     await execute(`job Slow { retries 1; timeout "80 ms"; run(ctx) { try sleep("1 second") } }
