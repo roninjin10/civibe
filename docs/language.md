@@ -79,6 +79,6 @@ Native runs overwrite `.civibe/run.json`, `run.md` and `run.xml`. Exit codes are
 ## Tested diagnostic
 
 <!-- smithers:examples -->
-- A job that consumes an artifact must declare a dependency on its producer. The compiler reports `CI1002`. [Test](../test/docs.test.mjs#L23)
+- A job that consumes an artifact must declare a dependency on its producer. The compiler reports `CI1002`. [Test](https://github.com/roninjin10/civibe/blob/main/test/docs.test.mjs#L23)
 <!-- tests fea1a4c39bdcc35b248b63c59f56468bce190a5be3144c6f04c9de1f8bc58be0 -->
 <!-- /smithers:examples -->

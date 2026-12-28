@@ -80,8 +80,8 @@ Run `npm test` for the executable proofs. Warm static lowering measured 0.129 ms
 ## Tested diagnostic
 
 <!-- smithers:examples -->
-- A job that consumes an artifact must declare a dependency on its producer. The compiler reports `CI1002`. [Test](test/docs.test.mjs#L23)
+- A job that consumes an artifact must declare a dependency on its producer. The compiler reports `CI1002`. [Test](https://github.com/roninjin10/civibe/blob/main/test/docs.test.mjs#L23)
 <!-- tests fea1a4c39bdcc35b248b63c59f56468bce190a5be3144c6f04c9de1f8bc58be0 -->
 <!-- /smithers:examples -->
 
-[Refresh this example](https://github.com/smithersai/action/blob/95e3ad4ecaf677af14df86ef0fbb9805ea0f3a03/docs/README.md) after changing the test.
+[Refresh this example](https://github.com/smithersai/action/blob/40d0826e9f0fab38e189aa64ab8fa6a25af23303/docs/README.md) after changing the test.
