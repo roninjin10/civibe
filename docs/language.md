@@ -75,3 +75,10 @@ The parent holds declared secrets. Workers and their shells inherit only PATH an
 The Actions bridge derives `timeout-minutes` from the longest job in each wave, including retries, plus ten minutes for setup. The value is at least 30 and is capped at 360, the GitHub-hosted job limit. Split pipelines that can need longer.
 
 Native runs overwrite `.civibe/run.json`, `run.md` and `run.xml`. Exit codes are 0 for success, 1 for check or job failure and 2 for blocked approval. Dry runs validate and print waves without starting jobs. The Actions bridge installs from the lockfile, uses a read-only token, disables checkout credential persistence and passes no approvals or secrets. A gated bridge will exit 2 until an operator supplies a separate, protected release path.
+
+## Tested diagnostic
+
+<!-- smithers:examples -->
+- A job that consumes an artifact must declare a dependency on its producer. The compiler reports `CI1002`. [Test](../test/docs.test.mjs#L23)
+<!-- tests fea1a4c39bdcc35b248b63c59f56468bce190a5be3144c6f04c9de1f8bc58be0 -->
+<!-- /smithers:examples -->

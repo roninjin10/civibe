@@ -14,3 +14,10 @@ Use Node 26.15.1 on Linux in an ESM project. From this checkout run `npm ci` and
 5. Run `$ci graph file.ci`, `$ci lower file.ci`, `$ci check file.ci` and `$ci run file.ci --dry-run`. Correct the original source. Verify failure cleanup and a cold and warm run before enabling writes.
 6. Inspect `.civibe/run.json`, Markdown and JUnit. Exit 2 means approval is missing. A new invocation runs uncached predecessors again. Check destination state before retrying.
 7. Generate a read-only bridge with `$ci emit-gha file.ci > .github/workflows/pipeline.yml`. Review triggers and the locked install. Run `npm test` and `npm run check` when changing the compiler.
+
+## Tested diagnostic
+
+<!-- smithers:examples -->
+- A job that consumes an artifact must declare a dependency on its producer. The compiler reports `CI1002`. [Test](test/docs.test.mjs#L23)
+<!-- tests fea1a4c39bdcc35b248b63c59f56468bce190a5be3144c6f04c9de1f8bc58be0 -->
+<!-- /smithers:examples -->

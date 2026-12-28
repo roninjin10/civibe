@@ -76,3 +76,12 @@ The bridge uses a read-only checkout, Node 26.15.1, a locked install and `npx --
 **Use trusted pipelines on isolated runners.** Jobs run in separate processes with filtered environments. The parent binds credentials at HTTPS egress through Experimental.Secrets. This protects the supported job API from accidental disclosure. Workers share the OS account and filesystem. Keep hostile code away from secrets. CLI approval is a local operator decision, with no identity verification or durable resume.
 
 Run `npm test` for the executable proofs. Warm static lowering measured 0.129 ms median in the recorded sandbox run. Full Vibe checking starts a separate compiler process.
+
+## Tested diagnostic
+
+<!-- smithers:examples -->
+- A job that consumes an artifact must declare a dependency on its producer. The compiler reports `CI1002`. [Test](test/docs.test.mjs#L23)
+<!-- tests fea1a4c39bdcc35b248b63c59f56468bce190a5be3144c6f04c9de1f8bc58be0 -->
+<!-- /smithers:examples -->
+
+[Refresh this example](https://github.com/smithersai/action/blob/95e3ad4ecaf677af14df86ef0fbb9805ea0f3a03/docs/README.md) after changing the test.
