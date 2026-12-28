@@ -1,5 +1,5 @@
-import ts from "typescript";
-import { Experimental } from "vibelang-runtime";
+import { ts } from "./typescript.cjs";
+import * as Secrets from "vibelang-runtime/experimental/Secrets";
 const ident = /^[A-Za-z_]\w*$/;
 const fields = {
   job: "needs consumes produces secrets timeout retries cache tier approval run",
@@ -200,9 +200,9 @@ export function analyze({ source, fileName }) {
   for (const d of secrets) {
     if (
       !d.hosts?.length ||
-      d.hosts.some((h) => !Experimental.Secrets.isHost(h) || h.includes("*")) ||
+      d.hosts.some((h) => !Secrets.isHost(h) || h.includes("*")) ||
       !d.methods?.length ||
-      d.methods.some((m) => !Experimental.Secrets.methods.includes(m))
+      d.methods.some((m) => !Secrets.methods.includes(m))
     )
       issue(1001, d.start, "Expected exact HTTPS hostnames and HTTP methods");
     const dangerous = new RegExp(

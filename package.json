@@ -22,6 +22,7 @@
     "examples"
   ],
   "scripts": {
+    "bench": "node bench/lower.mjs",
     "test": "node --test test/*.test.mjs",
     "check": "node bin/civibe.mjs check examples/*.ci"
   },
