@@ -93,6 +93,10 @@ test("regex literals containing braces follow operators", () => {
     '!/\\{/.test("{")',
     'true ? /\\{/.test("{") : false',
     '"" + /\\{/.source',
+    '"}" === /[}]/.source',
+    '"}" !== /[}]/.source',
+    '"}" == /[}]/.source',
+    '"}" != /[}]/.source',
     "4! / 2",
   ]) {
     const source =

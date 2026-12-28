@@ -74,7 +74,8 @@ export function compile(mods, emit = false) {
       { env: cleanEnv(), encoding: "utf8" },
     );
     if (r.error) throw r.error;
-    if (r.status)
+    if (r.signal) throw Error("vibe terminated by " + r.signal);
+    if (r.status !== 0)
       throw Error(
         (r.stdout + r.stderr)
           .split("\n")

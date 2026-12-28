@@ -2,13 +2,15 @@ import { Effect } from "effect";
 import { Experimental } from "vibelang-runtime";
 import { fork } from "node:child_process";
 import { read, compile, cleanEnv } from "./build.mjs";
-import { cache, digest } from "./cache.mjs";
+import { cache } from "./cache.mjs";
 import { confirm } from "./approval.mjs";
 import { redact, request } from "./egress.mjs";
 import fs from "node:fs";
 import { join } from "node:path";
 const { Runbook, CheckSuite } = Experimental.Patterns;
 function execute(module, j, artifacts, bindings, vault, row, transport) {
+  const controller = new AbortController();
+  const pending = new Set();
   return new Promise((resolve, reject) => {
     const child = fork(new URL("./worker.mjs", import.meta.url), [], {
       env: cleanEnv(),
@@ -40,23 +42,32 @@ function execute(module, j, artifacts, bindings, vault, row, transport) {
     child.on("message", async (msg) => {
       if (msg.log !== undefined) log(msg.log);
       if (msg.done) result = msg;
-      if (msg.id) {
+      if (msg.id && !controller.signal.aborted) {
         const reply = { reply: msg.id };
+        const task = request(
+          bindings,
+          vault,
+          msg,
+          row.audit,
+          transport,
+          controller.signal,
+        );
+        pending.add(task);
         try {
-          reply.result = await request(
-            bindings,
-            vault,
-            msg,
-            row.audit,
-            transport,
-          );
+          reply.result = await task;
         } catch {
           reply.error = "Secret egress refused or unavailable";
+        } finally {
+          pending.delete(task);
         }
-        if (child.connected) child.send(reply, () => {});
+        if (!controller.signal.aborted && child.connected)
+          child.send(reply, () => {});
       }
     });
     child.send({ module, name: j.name, artifacts, ms: j.ms });
+  }).finally(async () => {
+    controller.abort();
+    await Promise.allSettled(pending);
   });
 }
 export async function run(
@@ -111,7 +122,7 @@ export async function run(
         row.cached = true;
         row.status = "passed";
         if (j.produces) outputs.set(j.produces, hit.value);
-        keys.set(name, digest(JSON.stringify([c.key, hit.value, hit.files])));
+        keys.set(name, hit.receipt);
         return;
       }
       const artifacts = Object.fromEntries(

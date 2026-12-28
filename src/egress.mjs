@@ -17,6 +17,7 @@ export async function request(
   { secret, method, url, body },
   audit,
   transport = fetch,
+  signal,
 ) {
   const binding = bindings.find((b) => b.name === secret);
   if (!binding || !vault[secret]) throw Error("Unavailable credential");
@@ -64,6 +65,7 @@ export async function request(
       Effect.provideService(FetchHttpClient.Fetch, transport),
       Effect.timeout(30000),
     ),
+    { signal },
   );
 }
 import * as HttpClientRequest from "effect/http/HttpClientRequest";

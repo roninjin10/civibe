@@ -64,7 +64,7 @@ A generated Effect driver uses `try.all` for each topological wave. A wave waits
 
 ## Caching, trust and receipts
 
-Cache keys hash the module text, job name, Node version, platform, architecture, matching input paths and bytes, and upstream fingerprints. Include imported modules, scripts, lockfiles and tool settings in cache inputs. Missing globs contribute no files. Cache only deterministic read jobs without secrets or approvals. Successful entries store JSON plus SHA-256 file blobs. Hits verify and restore the bytes before downstream execution. File permissions and symlinks are outside the cache contract. Use a private cache for each trust domain.
+Cache keys hash the module text, job name, Node version, platform, architecture, matching input paths, bytes and permission bits, and upstream fingerprints. Include imported modules, scripts, lockfiles and tool settings in cache inputs. Missing globs contribute no files. Cache only deterministic read jobs without secrets or approvals. Successful entries store JSON plus SHA-256 file blobs. Hits verify the bytes and restore the recorded read, write and execute permissions before downstream execution. Changing an input’s executable bit invalidates the cache. Symlinks remain unsupported. Use a private cache for each trust domain.
 
 If a workspace file matches the artifact glob but is absent from the cached manifest, CiVibe reruns the producer before restoring any files. Producers own cleanup. Clear a dedicated output directory at the start of each attempt or run in a fresh workspace. Otherwise the next cache entry can include leftover files.
 
@@ -74,7 +74,7 @@ The parent holds declared secrets. Workers and their shells inherit only PATH an
 
 The Actions bridge derives `timeout-minutes` from the longest job in each wave, including retries, plus ten minutes for setup. The value is at least 30 and is capped at 360, the GitHub-hosted job limit. Split pipelines that can need longer.
 
-Native runs overwrite `.civibe/run.json`, `run.md` and `run.xml`. Exit codes are 0 for success, 1 for check or job failure and 2 for blocked approval. Dry runs validate and print waves without starting jobs. The Actions bridge installs from the lockfile, uses a read-only token, disables checkout credential persistence and passes no approvals or secrets. A gated bridge will exit 2 until an operator supplies a separate, protected release path.
+Native runs overwrite `.civibe/run.json`, `run.md` and `run.xml`. Exit codes are 0 for success, 1 for check or job failure and 2 for blocked approval. Dry runs validate and print waves without starting jobs. Both `--approve` and `--cache-dir` require a value. A following flag such as `--dry-run` cannot serve as that value. The Actions bridge installs from the lockfile, uses a read-only token, disables checkout credential persistence and passes no approvals or secrets. A gated bridge will exit 2 until an operator supplies a separate, protected release path.
 
 ## Tested diagnostic
 

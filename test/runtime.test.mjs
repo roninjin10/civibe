@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { cache } from "../src/cache.mjs";
@@ -13,6 +13,79 @@ const execute = (source, options = {}) => {
   fs.writeFileSync(file, source.replaceAll("@dir", dir));
   return run(file, { cacheDir: dir + "/cache", receipts: dir, ...options });
 };
+function cli(args, nodeArgs = []) {
+  fs.writeFileSync(
+    dir + "/demo.ci",
+    `job Demo { timeout "5 seconds"; run(ctx) { try ctx.shell("touch executed") } }
+pipeline DemoRun { on [pull_request]; jobs [Demo] }`,
+  );
+  return spawnSync(
+    process.execPath,
+    [...nodeArgs, fs.realpathSync("bin/civibe.mjs"), ...args],
+    { cwd: dir, encoding: "utf8" },
+  );
+}
+test("missing option values cannot consume a dry run", () => {
+  for (const flag of ["--cache-dir", "--approve"]) {
+    for (const tail of [[], ["--dry-run"], [""]]) {
+      const r = cli(["run", "demo.ci", flag, ...tail]);
+      assert.equal(r.status, 1, r.stderr);
+      assert.match(r.stderr, /civibe check/);
+      assert.ok(!fs.existsSync(dir + "/executed"));
+    }
+  }
+});
+test("check and dry run fail when the compiler is killed", () => {
+  fs.writeFileSync(
+    dir + "/compiler.mjs",
+    `import cp from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
+const spawnSync = cp.spawnSync;
+cp.spawnSync = (file, ...args) => file.endsWith("/bin/vibelang")
+  ? spawnSync("/bin/sh", ["-c", "kill -KILL $$"])
+  : spawnSync(file, ...args);
+syncBuiltinESMExports();`,
+  );
+  for (const args of [["check", "demo.ci"], ["run", "demo.ci", "--dry-run"]]) {
+    const r = cli(args, ["--import", "./compiler.mjs"]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /SIGKILL/);
+    assert.equal(r.stdout, "");
+    assert.ok(!fs.existsSync(dir + "/demo.ci.vibe"));
+  }
+});
+test("cache restores executable modes and tracks mode-only changes", () => {
+  const input = dir + "/mode-input";
+  const out = dir + "/tools";
+  const tool = out + "/tool";
+  const m = {
+    source: "mode test",
+    artifacts: [{ name: "Tool", path: out + "/**" }],
+  };
+  const j = { name: "Build", produces: "Tool", cache: [input] };
+  const current = () => cache(dir + "/cache", m, j, []);
+  const consume = () => {
+    const r = spawnSync(tool, { encoding: "utf8" });
+    assert.equal(r.status, 0);
+    assert.equal(r.stdout, "ok\n");
+  };
+  fs.writeFileSync(input, "same bytes");
+  fs.chmodSync(input, 0o644);
+  fs.mkdirSync(out);
+  fs.writeFileSync(tool, "#!/bin/sh\necho ok\n");
+  fs.chmodSync(tool, 0o751);
+  const cold = current().save({ count: 1 });
+  consume();
+  fs.rmSync(out, { recursive: true });
+  const hit = current().load();
+  assert.equal(hit.receipt, cold);
+  assert.equal(fs.statSync(tool).mode & 0o777, 0o751);
+  consume();
+  fs.chmodSync(tool, 0o750);
+  assert.notEqual(current().save(hit.value), cold);
+  fs.chmodSync(input, 0o744);
+  assert.equal(current().load(), undefined);
+});
 test("an extra artifact file forces a rebuild before any cached write", () => {
   const out = dir + "/versions";
   const m = {
@@ -211,6 +284,30 @@ pipeline DeniedDependency { on [pull_request]; jobs [Build,Test] }`);
   assert.equal(jobs.Test.attempts, 0);
   assert.equal(jobs.Test.cached, false);
   assert.deepEqual(jobs.Test.logs, []);
+});
+test("a timeout interrupts the outstanding request before retry", async () => {
+  const events = [];
+  const transport = async (_, { signal }) => {
+    events.push("start");
+    if (events.length === 1) {
+      signal.addEventListener("abort", () => events.push("abort"), {
+        once: true,
+      });
+      await sleep(5000, undefined, { signal });
+    }
+    return new Response("ok");
+  };
+  const r = await execute(
+    `secret TOKEN { hosts ["example.org"]; methods [POST] }
+job Send { retries 1; timeout "500 ms"; secrets [TOKEN]
+  run(ctx) { try ctx.request("TOKEN","POST","https://example.org/","{}") }
+}
+pipeline Retry { on [pull_request]; jobs [Send] }`,
+    { env: { TOKEN: "fixture-token" }, transport },
+  );
+  assert.ok(r.passed, JSON.stringify(r));
+  assert.equal(r.jobs[0].attempts, 2);
+  assert.deepEqual(events, ["start", "abort", "start"]);
 });
 test("bounded retry after timeout", async () => {
   const r =

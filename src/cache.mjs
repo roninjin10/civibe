@@ -18,17 +18,23 @@ function paths(patterns) {
     .filter((p) => fs.statSync(p).isFile());
 }
 function files(patterns) {
-  return paths(patterns).map((p) => [p, digest(fs.readFileSync(p))]);
+  return paths(patterns).map((p) => [
+    p,
+    digest(fs.readFileSync(p)),
+    fs.statSync(p).mode & 0o777,
+  ]);
 }
-function put(path, bytes) {
+function put(path, bytes, mode) {
   fs.mkdirSync(dirname(path), { recursive: true });
   const tmp = path + "." + randomUUID();
   fs.writeFileSync(tmp, bytes);
+  if (mode !== undefined) fs.chmodSync(tmp, mode);
   fs.renameSync(tmp, path);
 }
 export function cache(dir, m, j, upstream) {
   const key = digest(
     JSON.stringify([
+      "civibe-cache-v2",
       process.version,
       process.platform,
       process.arch,
@@ -38,6 +44,8 @@ export function cache(dir, m, j, upstream) {
       files(j.cache || []),
     ]),
   );
+  const receipt = (value, outputs) =>
+    digest(JSON.stringify([key, value, outputs]));
   const path = join(dir, key + ".json");
   const artifact = m.artifacts.find((a) => a.name === j.produces);
   return {
@@ -51,18 +59,21 @@ export function cache(dir, m, j, upstream) {
         const declared = new Set(entry.files.map(([p]) => p));
         if (paths([artifact.path]).some((p) => !declared.has(p))) return;
       }
-      for (const [p, hash] of entry.files) {
+      for (const [p, hash, mode] of entry.files) {
         if (
           !artifact ||
           !requireMatch(safe(p), artifact.path) ||
+          !Number.isInteger(mode) ||
+          mode < 0 ||
+          mode > 0o777 ||
           !/^[a-f0-9]{64}$/.test(hash)
         )
           throw Error("Invalid cache manifest");
         const bytes = fs.readFileSync(join(dir, hash));
         if (digest(bytes) !== hash) throw Error("Corrupt artifact");
-        put(p, bytes);
+        put(p, bytes, mode);
       }
-      return entry;
+      return { ...entry, receipt: receipt(entry.value, entry.files) };
     },
     save(value) {
       const outputs = artifact ? files([artifact.path]) : [];
@@ -72,7 +83,7 @@ export function cache(dir, m, j, upstream) {
         for (const [p, h] of outputs) put(join(dir, h), fs.readFileSync(p));
         put(path, JSON.stringify({ files: outputs, value }));
       }
-      return digest(JSON.stringify([key, value, outputs]));
+      return receipt(value, outputs);
     },
   };
 }

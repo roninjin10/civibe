@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { dirname, join } from "node:path";
-import { cache, digest } from "../src/cache.mjs";
+import { cache } from "../src/cache.mjs";
 
 const root = fs.mkdtempSync(".civibe-history-");
 test.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -130,9 +130,7 @@ function replay(seed) {
     if (!hit) assert.deepEqual(readTree(out), before);
     const value = hit ? hit.value : producers[stage](dir, state.revision);
     // Same identity run.mjs hands to dependents for a hit or a build.
-    const receipt = hit
-      ? digest(JSON.stringify([c.key, hit.value, hit.files]))
-      : c.save(value);
+    const receipt = hit ? hit.receipt : c.save(value);
     assert.deepEqual(value, want.value);
     assert.deepEqual(readTree(out), want.tree);
     if (known) assert.equal(receipt, receipts[stage].get(want.id));

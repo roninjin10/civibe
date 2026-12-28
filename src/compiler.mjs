@@ -46,7 +46,10 @@ function scan(source) {
     // `!` keeps the state: a prefix `!` still expects an operand, a postfix
     // `x!` does not.
     if (raw !== "!")
-      operand = /^(?:=|return|\(|,|:|=>|\[|&&|\|\||\?\??|\+|\{|;)$/.test(raw);
+      operand =
+        /^(?:=|==|===|!=|!==|return|\(|,|:|=>|\[|&&|\|\||\?\??|\+|\{|;)$/.test(
+          raw,
+        );
   }
   return tokens;
 }

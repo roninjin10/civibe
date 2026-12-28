@@ -24,11 +24,12 @@ try {
       while (args.length) {
         const flag = args.shift();
         if (flag === "--dry-run") options.dryRun = true;
-        else if (flag === "--approve" && args.length)
-          options.approve.push(args.shift());
-        else if (flag === "--cache-dir" && args.length)
-          options.cacheDir = args.shift();
-        else throw Error(usage);
+        else if (flag === "--approve" || flag === "--cache-dir") {
+          const value = args.shift();
+          if (!value || value.startsWith("-")) throw Error(usage);
+          if (flag === "--approve") options.approve.push(value);
+          else options.cacheDir = value;
+        } else throw Error(usage);
       }
       const report = await run(file, options);
       console.log(JSON.stringify(report, null, 2));
