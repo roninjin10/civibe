@@ -26,7 +26,7 @@ function scan(source) {
   let depth = 0,
     operand = true,
     member = false,
-    header = false;
+    header = null;
   for (
     let k = scanner.scan();
     k !== ts.SyntaxKind.EndOfFileToken;
@@ -55,21 +55,25 @@ function scan(source) {
     });
     if (raw === "(") parens.push(header);
     // `if (x) /re/` starts a statement; `f(x) / 2` divides.
-    if (raw === ")") operand = parens.pop() === true;
+    if (raw === ")") operand = !!parens.pop();
     // A postfix assertion must be on the same line as its operand.
     else if (raw === "!") operand = operand || scanner.hasPrecedingLineBreak();
-    else
+    else {
+      // In "for (const of of /re/...)", only the second of is a separator.
+      const separator =
+        raw === "of" &&
+        parens.at(-1) === "for" &&
+        !operand &&
+        !["const", "let", "var"].includes(tokens.at(-2)?.raw);
       operand =
         substitution ||
         operator.test(raw) ||
         // After `.` or `?.` a keyword is only a property name.
-        (!member &&
-          (operatorWord.test(raw) ||
-            // `of` is an operator only after a binding: `for (x of /re/...)`.
-            (raw === "of" && !operand)));
+        (!member && (operatorWord.test(raw) || separator));
+    }
     // `for await (` is still a control header.
-    header =
-      (!member && headerWord.test(raw)) || (header && raw === "await");
+    if (header !== "for" || raw !== "await")
+      header = !member && headerWord.test(raw) ? raw : null;
     member = raw === "." || raw === "?.";
   }
   return tokens;
