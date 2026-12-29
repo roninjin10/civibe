@@ -7,6 +7,12 @@ const fields = {
   secret: "hosts methods",
   pipeline: "on concurrency jobs",
 };
+// `++` and `--` are left out: before a slash they can only be postfix.
+const operator =
+  /^(?!\+\+$|--$)(?:[-+*%&|^~<>=?:,;([{]+|\/=?|!==?|\.{3})$/;
+const operatorWord =
+  /^(?:return|throw|case|default|do|else|typeof|void|delete|new|in|instanceof|await|yield)$/;
+const headerWord = /^(?:if|while|for|with)$/;
 function scan(source) {
   const scanner = ts.createScanner(
     ts.ScriptTarget.Latest,
@@ -15,9 +21,12 @@ function scan(source) {
     source,
   );
   const tokens = [],
-    templates = [];
+    templates = [],
+    parens = [];
   let depth = 0,
-    operand = false;
+    operand = true,
+    member = false,
+    header = false;
   for (
     let k = scanner.scan();
     k !== ts.SyntaxKind.EndOfFileToken;
@@ -32,8 +41,9 @@ function scan(source) {
       templates.pop();
       k = scanner.reScanTemplateToken(false);
     }
-    if (k === ts.SyntaxKind.TemplateHead || k === ts.SyntaxKind.TemplateMiddle)
-      templates.push(depth);
+    const substitution =
+      k === ts.SyntaxKind.TemplateHead || k === ts.SyntaxKind.TemplateMiddle;
+    if (substitution) templates.push(depth);
     const raw = scanner.getTokenText();
     if (raw === "{") depth++;
     if (raw === "}") depth--;
@@ -43,13 +53,24 @@ function scan(source) {
       end: scanner.getTextPos(),
       value: k === ts.SyntaxKind.StringLiteral ? scanner.getTokenValue() : raw,
     });
-    // `!` keeps the state: a prefix `!` still expects an operand, a postfix
-    // `x!` does not.
-    if (raw !== "!")
+    if (raw === "(") parens.push(header);
+    // `if (x) /re/` starts a statement; `f(x) / 2` divides.
+    if (raw === ")") operand = parens.pop() === true;
+    // A postfix assertion must be on the same line as its operand.
+    else if (raw === "!") operand = operand || scanner.hasPrecedingLineBreak();
+    else
       operand =
-        /^(?:=|==|===|!=|!==|return|\(|,|:|=>|\[|&&|\|\||\?\??|\+|\{|;)$/.test(
-          raw,
-        );
+        substitution ||
+        operator.test(raw) ||
+        // After `.` or `?.` a keyword is only a property name.
+        (!member &&
+          (operatorWord.test(raw) ||
+            // `of` is an operator only after a binding: `for (x of /re/...)`.
+            (raw === "of" && !operand)));
+    // `for await (` is still a control header.
+    header =
+      (!member && headerWord.test(raw)) || (header && raw === "await");
+    member = raw === "." || raw === "?.";
   }
   return tokens;
 }
