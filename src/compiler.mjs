@@ -13,7 +13,25 @@ const operator =
 const operatorWord =
   /^(?:return|throw|case|default|do|else|typeof|void|delete|new|in|instanceof|await|yield)$/;
 const headerWord = /^(?:if|while|for|with)$/;
+// A slash after } can start a statement or divide an object. After >
+// it can follow a comparison or a type assertion. Ask the TypeScript
+// parser once per source, and only if we encounter an ambiguous slash.
+function regexOffsets(source) {
+  const file = ts.createSourceFile("input.ts", source, ts.ScriptTarget.Latest);
+  const offsets = new Set();
+  const pending = [file];
+  while (pending.length) {
+    const node = pending.pop();
+    if (ts.isRegularExpressionLiteral(node)) offsets.add(node.getStart(file));
+    else ts.forEachChild(node, (child) => {
+      pending.push(child);
+    });
+  }
+  return offsets;
+}
+
 function scan(source) {
+  let regexes;
   const scanner = ts.createScanner(
     ts.ScriptTarget.Latest,
     true,
@@ -32,11 +50,14 @@ function scan(source) {
     k !== ts.SyntaxKind.EndOfFileToken;
     k = scanner.scan()
   ) {
-    if (
-      operand &&
-      (k === ts.SyntaxKind.SlashToken || k === ts.SyntaxKind.SlashEqualsToken)
-    )
-      k = scanner.reScanSlashToken();
+    if (k === ts.SyntaxKind.SlashToken || k === ts.SyntaxKind.SlashEqualsToken) {
+      const previous = tokens.at(-1)?.raw;
+      const ambiguous = previous === "}" || previous === ">";
+      const startsRegex = ambiguous
+        ? (regexes ??= regexOffsets(source)).has(scanner.getTokenPos())
+        : operand;
+      if (startsRegex) k = scanner.reScanSlashToken();
+    }
     if (k === ts.SyntaxKind.CloseBraceToken && templates.at(-1) === depth) {
       templates.pop();
       k = scanner.reScanTemplateToken(false);
