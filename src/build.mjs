@@ -8,21 +8,24 @@ export function read(fileName) {
   if (m.diagnostics.length)
     throw Error(
       m.diagnostics
-        .map(
-          (d) =>
-            fileName +
-            "(" +
-            d.line +
-            "," +
-            d.column +
-            "): " +
-            d.code +
-            " " +
-            d.message,
-        )
+        .map((d) => `${fileName}(${d.line},${d.column}): ${d.code} ${d.message}`)
         .join("\n"),
     );
   return m;
+}
+export function check(fileNames) {
+  const modules = [];
+  const errors = [];
+  for (const fileName of fileNames) {
+    try {
+      modules.push(read(fileName));
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length)
+    throw new AggregateError(errors, errors.map((e) => e.message).join("\n"));
+  compile(modules);
 }
 export const cleanEnv = () => ({ PATH: process.env.PATH, LANG: "C.UTF-8" });
 export function compile(mods, emit = false) {

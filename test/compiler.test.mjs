@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { lower, analyze } from "../src/compiler.mjs";
 import { read, compile } from "../src/build.mjs";
@@ -17,6 +18,28 @@ for (let i = 1001; i <= 1009; i++)
     }
     if (i === 1005) assert.equal(diagnostics.length, 2);
   });
+test("check reports all input errors in argument order", () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      "bin/civibe.mjs",
+      "check",
+      "test/fixtures/bad-1005.ci",
+      "examples/merge-queue.ci",
+      "test/fixtures/missing.ci",
+      "test/fixtures/bad-1003.ci",
+    ],
+    { encoding: "utf8" },
+  );
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  const lines = result.stderr.trimEnd().split("\n");
+  assert.equal(lines.length, 4, result.stderr);
+  assert.match(lines[0], /^test\/fixtures\/bad-1005\.ci\(1,13\): CI1005 /);
+  assert.match(lines[1], /^test\/fixtures\/bad-1005\.ci\(1,30\): CI1005 /);
+  assert.match(lines[2], /ENOENT.*missing\.ci/);
+  assert.match(lines[3], /^test\/fixtures\/bad-1003\.ci\(3,9\): CI1003 /);
+});
 test("ordinary Vibe is unchanged and segments copy identical columns", () => {
   const source =
     'const job = { pipeline: "}" }\neffect function foo() { return job.pipeline }\n';

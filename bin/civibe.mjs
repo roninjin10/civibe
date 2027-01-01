@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import fs from "node:fs";
-import { read, compile } from "../src/build.mjs";
+import { read, check } from "../src/build.mjs";
 import { run } from "../src/run.mjs";
 import { graph, workflow } from "../src/render.mjs";
 const [cmd, ...args] = process.argv.slice(2);
@@ -13,7 +13,7 @@ try {
     );
   else if (!cmd || cmd === "--help" || cmd === "help") console.log(usage);
   else if (cmd === "check" && args.length) {
-    compile(args.map(read));
+    check(args);
     console.log("Checked " + args.length + " module(s)");
   } else {
     const file = args.shift();

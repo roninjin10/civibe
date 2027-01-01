@@ -45,6 +45,8 @@ If the parent exits early, for example on Ctrl-C, workers stop their process gro
 
 ## Checking and scheduling
 
+From this checkout, run `./bin/civibe.mjs check examples/*.ci` to check several modules together. CiVibe reports file read errors and static diagnostics for every input in argument order. If any input fails this step, the command exits with status 1 before writing temporary files or starting the Vibe type checker. Fix the reported files and rerun the same command for type checking. A successful check of the three examples prints `Checked 3 module(s)`.
+
 Import `lower({ fileName, source })` from `civibe/compiler`. It synchronously returns `{ code, diagnostics, segments }` in the proposed VIP-84 format. Coordinates are one-based. Segments map copied text including job bodies and inline schema members. Generated declarations have no copied column. Lines stay fixed. The CLI writes temporary exclusive sibling `.ci.vibe` files, runs the pinned compiler in a temporary project and removes generated files. Run from a writable project root. Use a separate workspace for concurrent compilations of the same module.
 
 | Diagnostic | Rejection |
